@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Micromouse Simulator Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#00bfff",
+                        "background-light": "#f1f2f4",
+                        "background-dark": "#0c0e10",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "monospace"]
+                    },
+                    borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+                },
+            },
+        }
+    </script>
+<style>
+        body { font-family: 'Space Grotesk', sans-serif; }
+        .terminal-scroll::-webkit-scrollbar { width: 4px; }
+        .terminal-scroll::-webkit-scrollbar-track { background: transparent; }
+        .terminal-scroll::-webkit-scrollbar-thumb { background: #20404b; border-radius: 2px; }
+        .maze-grid { background-image: radial-gradient(#20404b 1px, transparent 1px); background-size: 20px 20px; }
+        .scanline { background: linear-gradient(to bottom, rgba(0, 191, 255, 0.05) 50%, rgba(0, 0, 0, 0) 50%); background-size: 100% 4px; pointer-events: none; }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark text-white selection:bg-primary selection:text-black">
+<div class="flex h-screen w-full flex-col overflow-hidden">
+<!-- TopNavBar Component -->
+<header class="flex items-center justify-between border-b border-white/10 bg-background-dark/80 backdrop-blur-md px-6 py-3 shrink-0">
+<div class="flex items-center gap-4">
+<div class="text-primary">
+<span class="material-symbols-outlined text-3xl">memory</span>
+</div>
+<div>
+<h2 class="text-primary text-lg font-bold leading-tight tracking-wider uppercase">Micromouse_v1.0</h2>
+<div class="flex gap-4 text-[10px] text-primary/60 font-mono">
+<span>LATENCY: 12ms</span>
+<span>TICKRATE: 60Hz</span>
+<span>SESSION: HACK_0x4F</span>
+</div>
+</div>
+</div>
+<div class="flex flex-1 justify-end gap-6 items-center">
+<nav class="flex items-center gap-6">
+<a class="text-white/70 hover:text-primary text-xs font-bold uppercase tracking-widest transition-colors" href="#">Terminal</a>
+<a class="text-white/70 hover:text-primary text-xs font-bold uppercase tracking-widest transition-colors" href="#">Maze_Lib</a>
+<a class="text-white/70 hover:text-primary text-xs font-bold uppercase tracking-widest transition-colors" href="#">Docs</a>
+</nav>
+<div class="flex gap-2">
+<button class="flex items-center justify-center rounded h-9 w-9 bg-white/5 hover:bg-white/10 text-white transition-all border border-white/10">
+<span class="material-symbols-outlined text-sm">settings</span>
+</button>
+<button class="flex items-center justify-center rounded h-9 px-4 bg-primary text-black text-xs font-bold tracking-tighter hover:bg-primary/80 transition-all uppercase">
+                    Logout
+                </button>
+</div>
+</div>
+</header>
+<div class="flex flex-1 overflow-hidden">
+<!-- SideNavBar / Left Panel -->
+<aside class="w-72 border-r border-white/10 flex flex-col bg-background-dark overflow-y-auto terminal-scroll">
+<div class="p-4 border-b border-white/10">
+<div class="flex items-center gap-3 mb-6">
+<div class="size-10 rounded bg-primary/20 flex items-center justify-center border border-primary/40">
+<span class="material-symbols-outlined text-primary">data_object</span>
+</div>
+<div class="flex flex-col">
+<h1 class="text-white text-sm font-bold tracking-tight">HACKER_0x71</h1>
+<p class="text-primary text-[10px] font-mono">RANK: #12 / TOP 5%</p>
+</div>
+</div>
+<!-- Level Selector (SegmentedButtons logic) -->
+<div class="mb-6">
+<h3 class="text-[10px] font-bold text-white/40 mb-2 uppercase tracking-widest">&gt; Level Selector</h3>
+<div class="flex flex-col gap-1">
+<label class="group flex items-center justify-between px-3 py-2 rounded bg-primary/10 border border-primary/30 cursor-pointer">
+<span class="text-xs font-bold text-primary">MAZE_ALPHA</span>
+<span class="text-[10px] px-1.5 py-0.5 rounded bg-primary text-black font-bold">ACTIVE</span>
+<input checked="" class="hidden" name="maze" type="radio"/>
+</label>
+<label class="group flex items-center justify-between px-3 py-2 rounded hover:bg-white/5 border border-transparent cursor-pointer">
+<span class="text-xs font-bold text-white/60">MAZE_BETA</span>
+<span class="material-symbols-outlined text-xs text-white/20">lock</span>
+<input class="hidden" name="maze" type="radio"/>
+</label>
+<label class="group flex items-center justify-between px-3 py-2 rounded hover:bg-white/5 border border-transparent cursor-pointer">
+<span class="text-xs font-bold text-white/60">MAZE_GAMMA</span>
+<span class="material-symbols-outlined text-xs text-white/20">lock</span>
+<input class="hidden" name="maze" type="radio"/>
+</label>
+</div>
+</div>
+<!-- Scoreboard -->
+<div>
+<h3 class="text-[10px] font-bold text-white/40 mb-2 uppercase tracking-widest">&gt; Telemetry_Report</h3>
+<div class="space-y-2">
+<div class="flex justify-between border-b border-white/5 pb-1">
+<span class="text-[10px] text-white/40">FASTEST_RUN</span>
+<span class="text-xs font-mono text-primary">00:42.12</span>
+</div>
+<div class="flex justify-between border-b border-white/5 pb-1">
+<span class="text-[10px] text-white/40">VISITED_CELLS</span>
+<span class="text-xs font-mono text-primary">128/256</span>
+</div>
+<div class="flex justify-between border-b border-white/5 pb-1">
+<span class="text-[10px] text-white/40">CRASH_COUNT</span>
+<span class="text-xs font-mono text-primary">0</span>
+</div>
+</div>
+</div>
+</div>
+<div class="p-4 mt-auto">
+<div class="rounded-lg bg-primary/5 border border-primary/20 p-3">
+<div class="flex items-center gap-2 mb-2">
+<span class="material-symbols-outlined text-primary text-sm">info</span>
+<span class="text-[10px] font-bold text-primary uppercase">Sys_Notice</span>
+</div>
+<p class="text-[10px] leading-relaxed text-white/60">Algorithm optimization recommended for non-orthogonal turns.</p>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col bg-background-dark relative">
+<div class="scanline absolute inset-0 z-10 opacity-30"></div>
+<!-- SectionHeader -->
+<div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-background-dark/50">
+<h2 class="text-white text-sm font-bold leading-tight tracking-widest uppercase">&gt; Virtual_Environment_01</h2>
+<div class="flex gap-4">
+<div class="flex items-center gap-2">
+<div class="size-2 rounded-full bg-primary animate-pulse"></div>
+<span class="text-[10px] font-bold text-primary uppercase">Simulating</span>
+</div>
+</div>
+</div>
+<!-- Simulation Maze Canvas -->
+<div class="flex-1 flex items-center justify-center p-8 bg-black/40 overflow-hidden relative">
+<!-- Large Central Maze -->
+<div class="aspect-square w-full max-w-[600px] bg-background-dark border-2 border-primary/20 maze-grid relative">
+<!-- Grid Labels -->
+<div class="absolute -left-6 inset-y-0 flex flex-col justify-around text-[9px] text-white/40">
+<span>F</span><span>E</span><span>D</span><span>C</span><span>B</span><span>A</span>
+</div>
+<div class="absolute -bottom-6 inset-x-0 flex justify-around text-[9px] text-white/40">
+<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+</div>
+<!-- Maze Walls (Simplified visual representation) -->
+<div class="absolute top-0 left-0 w-full h-full p-4 grid grid-cols-16 grid-rows-16">
+<!-- Path Taken (SVG Line Representation) -->
+<svg class="absolute inset-0 w-full h-full pointer-events-none" viewbox="0 0 100 100">
+<path d="M 10 90 L 10 50 L 30 50 L 30 10" fill="none" stroke="#00bfff" stroke-dasharray="2,1" stroke-width="0.5"></path>
+</svg>
+<!-- Robot Marker -->
+<div class="absolute top-[10%] left-[30%] -translate-x-1/2 -translate-y-1/2">
+<div class="relative w-6 h-6">
+<div class="absolute inset-0 bg-primary opacity-20 animate-ping rounded-full"></div>
+<span class="material-symbols-outlined text-primary text-2xl rotate-45">navigation</span>
+<!-- Sensor Rays -->
+<div class="absolute -top-10 left-1/2 -translate-x-1/2 h-10 w-[1px] bg-primary/40"></div>
+<div class="absolute top-1/2 -right-10 -translate-y-1/2 w-10 h-[1px] bg-primary/40"></div>
+<div class="absolute top-1/2 -left-10 -translate-y-1/2 w-10 h-[1px] bg-primary/40"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- ActionsBar / Bottom Controls -->
+<div class="px-6 py-4 border-t border-white/10 bg-background-dark flex items-center justify-between">
+<div class="flex gap-4">
+<button class="flex items-center gap-2 px-6 py-2 rounded bg-primary text-black font-bold text-xs hover:bg-primary/90 transition-all uppercase">
+<span class="material-symbols-outlined text-sm">play_arrow</span> Run
+                    </button>
+<button class="flex items-center gap-2 px-6 py-2 rounded bg-white/5 border border-white/10 text-white font-bold text-xs hover:bg-white/10 transition-all uppercase">
+<span class="material-symbols-outlined text-sm">pause</span> Pause
+                    </button>
+<button class="flex items-center gap-2 px-6 py-2 rounded bg-white/5 border border-white/10 text-white font-bold text-xs hover:bg-white/10 transition-all uppercase">
+<span class="material-symbols-outlined text-sm">refresh</span> Reset
+                    </button>
+</div>
+<div class="flex items-center gap-6">
+<!-- Simulation Speed -->
+<div class="flex flex-col gap-1 w-32">
+<div class="flex justify-between text-[10px] text-white/40 font-bold">
+<span>SPEED</span>
+<span class="text-primary">2.5X</span>
+</div>
+<input class="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-primary" type="range"/>
+</div>
+<!-- Feature Toggles -->
+<div class="flex bg-white/5 p-1 rounded border border-white/10">
+<button class="px-3 py-1 text-[10px] font-bold rounded bg-primary text-black">RAYS</button>
+<button class="px-3 py-1 text-[10px] font-bold text-white/40">HEATMAP</button>
+<button class="px-3 py-1 text-[10px] font-bold text-white/40">LABELS</button>
+</div>
+</div>
+</div>
+</main>
+<!-- Right Terminal Panel -->
+<aside class="w-80 border-l border-white/10 flex flex-col bg-background-dark">
+<div class="p-4 border-b border-white/10 bg-white/5">
+<h3 class="text-[10px] font-bold text-white uppercase tracking-widest flex items-center gap-2">
+<span class="material-symbols-outlined text-sm text-primary">terminal</span>
+                    System_Output
+                </h3>
+</div>
+<div class="flex-1 p-4 font-mono text-[11px] overflow-y-auto terminal-scroll space-y-1">
+<div class="text-white/40">[14:02:11] INITIALIZING ENGINE...</div>
+<div class="text-primary/60">[14:02:12] MAZE_ALPHA LOADED. SEED: 0xFD42</div>
+<div class="text-white/40">[14:02:15] RUN_START: TICK 000</div>
+<div class="text-white">
+<span class="text-primary">POS:</span> [04, 07] 
+                    <span class="text-primary">HDG:</span> 90.0°
+                </div>
+<div class="text-white/60">&gt; SENSOR_L: <span class="text-primary">12.4cm</span></div>
+<div class="text-white/60">&gt; SENSOR_C: <span class="text-primary">18.1cm</span></div>
+<div class="text-white/60">&gt; SENSOR_R: <span class="text-primary">MAX</span></div>
+<div class="text-white/40">[14:02:17] TICK 042</div>
+<div class="text-white/40">[14:02:17] WALL_DETECTED_FRONT</div>
+<div class="text-yellow-500">[14:02:17] EXECUTING_TURN: LEFT</div>
+<div class="text-white/40">[14:02:18] TICK 068</div>
+<div class="text-primary animate-pulse">_</div>
+</div>
+<!-- Real-time Leaderboard Snippet -->
+<div class="p-4 border-t border-white/10 bg-white/5">
+<h3 class="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-3">&gt; Leaderboard_Top_3</h3>
+<div class="space-y-2">
+<div class="flex items-center justify-between text-xs">
+<div class="flex items-center gap-2">
+<span class="text-primary font-bold">01</span>
+<span class="text-white/80">NULL_PTR</span>
+</div>
+<span class="text-primary font-mono">00:38.1</span>
+</div>
+<div class="flex items-center justify-between text-xs">
+<div class="flex items-center gap-2">
+<span class="text-white/40 font-bold">02</span>
+<span class="text-white/80">BIT_WIZARD</span>
+</div>
+<span class="text-white/60 font-mono">00:39.4</span>
+</div>
+<div class="flex items-center justify-between text-xs">
+<div class="flex items-center gap-2">
+<span class="text-white/40 font-bold">03</span>
+<span class="text-white/80">HEX_CRUNCHER</span>
+</div>
+<span class="text-white/60 font-mono">00:40.0</span>
+</div>
+</div>
+<button class="w-full mt-4 py-2 border border-primary/40 text-primary text-[10px] font-bold uppercase tracking-widest hover:bg-primary hover:text-black transition-all">
+                    View Full Standings
+                </button>
+</div>
+</aside>
+</div>
+<!-- Status Footer -->
+<footer class="h-8 border-t border-white/10 bg-background-dark px-4 flex items-center justify-between text-[10px] font-mono text-white/40 shrink-0">
+<div class="flex gap-4">
+<span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> ENGINE_STABLE</span>
+<span>MEM: 142MB</span>
+<span>CPU: 4.2%</span>
+</div>
+<div class="flex gap-4">
+<span>HACKATHON_REMAINING: 04:22:18</span>
+<span class="text-primary font-bold">v1.0.4-BETA</span>
+</div>
+</footer>
+</div>
+</body></html>

@@ -72,21 +72,38 @@ cell.
 
 ## Run lifecycle
 
-`SimStatus` (in [`src/sim/types.ts`](../src/sim/types.ts)) progresses through:
+The pure core ([`src/sim/core.ts`](../src/sim/core.ts)) uses `RunStatus`:
 
 ```
-idle → running → (finished | crashed | stopped)
+running → (finished | crashed | max-steps | stalled)
 ```
 
-`reset()` returns to `idle` with the mouse at `start` facing east.
+A run produced by `simulate()` ([`src/sim/replay.ts`](../src/sim/replay.ts))
+ends as:
 
-## Scoring (current state)
+- `finished` — reached the goal centered.
+- `crashed` — illegal move, or the controller threw.
+- `max-steps` — exceeded the action limit.
+- `stalled` — the controller returned no action too many times in a row.
 
-Score currently accumulates from elapsed wall-clock time per frame. This makes
-it frame-rate / speed-multiplier dependent and therefore **not** suitable for
-fair cross-machine comparison. Moving to deterministic step/action-cost scoring
-is tracked in [ROADMAP.md](./ROADMAP.md). Until then, treat score as an
-indicative number, not a leaderboard metric.
+For playback, `simulator.ts` maps `max-steps`/`stalled` onto the UI's `stopped`
+status. `reset()` returns to `idle` with the mouse at `start` facing east.
+
+## Scoring
+
+Scoring is **deterministic and action-based** (`actionCost` in
+[`core.ts`](../src/sim/core.ts)) — independent of frame rate or the playback
+speed slider:
+
+- movement: **1 per half-step** travelled (`moveForward(n)` = `2n`,
+  `moveForwardHalf(n)` = `n`)
+- any turn (45° or 90°): **1**
+
+Cost accumulates over the run and is reported as `replay.cost` (lower is
+better). The same maze + controller always yields the same cost on any machine,
+so it is suitable as a comparable metric. The exact weighting is provisional and
+may evolve (e.g. real Micromouse-style speed-run timing); because it is a pure
+function, any change stays deterministic and testable.
 
 ## Determinism contract
 

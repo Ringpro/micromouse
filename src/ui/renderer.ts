@@ -1,6 +1,7 @@
 import type { SimSnapshot } from '../sim/types';
 import { headingToDelta } from '../sim/gridMaze';
 import type { Heading } from '../sim/gridTypes';
+import { actionDurationSeconds } from '../sim/timing';
 
 function clamp01(x: number) {
   return Math.max(0, Math.min(1, x));
@@ -131,15 +132,8 @@ export function renderScene(
   if (snap.action) {
     const a = snap.action.action;
 
-    // Mirror simulator duration rules so interpolation lines up.
-    const duration =
-      a.type === 'turnLeft90' || a.type === 'turnRight90'
-        ? 0.18
-        : a.type === 'turnLeft45' || a.type === 'turnRight45'
-          ? 0.12
-        : a.type === 'moveForward'
-          ? 0.22 * a.n * 2
-          : 0.22 * a.n;
+    // Shared with the playback engine so interpolation lines up exactly.
+    const duration = actionDurationSeconds(a);
 
     t = duration > 0 ? clamp01(1 - snap.action.remaining / duration) : 1;
 

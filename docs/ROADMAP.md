@@ -22,14 +22,19 @@ in the browser against bundled mazes. No backend, no accounts.
 
 These are cheap now and painful to retrofit later:
 
-- [ ] **Deterministic scoring.** Replace wall-clock scoring with step/action-cost
-      scoring so results are comparable across machines and frame rates.
-      (See [SIMULATION_MODEL.md](./SIMULATION_MODEL.md).)
-- [ ] **Extract a pure `step(state, action) → { state, event }` reducer** out of
-      `simulator.ts`, leaving only Worker + animation glue in the browser layer.
-- [ ] **Freeze a serializable replay/record format** (one canonical frame shape)
-      even though it's only rendered locally for now.
+- [x] **Deterministic scoring.** Wall-clock scoring replaced with action-cost
+      scoring (`actionCost` in `core.ts`). See [SIMULATION_MODEL.md](./SIMULATION_MODEL.md).
+- [x] **Extract a pure `step(maze, state, action) → { state, events }` reducer**
+      (`core.ts`). `simulator.ts` is now playback-only; the run is computed by
+      the pure layer.
+- [x] **Freeze a serializable replay/record format** — `Replay`/`ReplayFrame`
+      in `replay.ts`, produced by `simulate()` and animated by the playback layer.
 - [ ] Keep the `Mouse` contract in `gridTypes.ts` versioned and stable.
+- [ ] Persist/export `Replay` to a file (the format exists; wiring is pending).
+
+> The three checked items above were the keystone refactor: the simulation core
+> is now pure, deterministic, replay-producing, and unit-tested — and already
+> runs headless inside the Worker, which is the shape Phase 2 reuses.
 
 ## Phase 2 — Hosted competition platform (future)
 

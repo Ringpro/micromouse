@@ -41,16 +41,27 @@ participant's controller (sandboxed in a Web Worker).
 
 ### `sim/` — the simulation core
 
+The simulator is organized as three layers: a **pure deterministic core**, a
+**runner** that turns a controller into a replay, and a **playback** layer.
+
 - **`gridTypes.ts`** — the participant-facing contract: `Mouse`, `MouseAction`,
   `GridMaze`, `MousePose`, `Heading`. This is the canonical API surface (see
   [MOUSE_API.md](./MOUSE_API.md)).
 - **`gridMaze.ts`** — maze parsing (all formats) and pure heading/wall helpers
   (`headingLeft/Right/45`, `headingToDelta`, `wallAt`).
+- **`core.ts`** — the pure deterministic core: `step(maze, state, action)`,
+  `sense`/goal/crash logic, and `actionCost`. No browser dependencies. Given a
+  maze, a state, and an action it always produces the same next state.
+- **`replay.ts`** — `simulate(maze, controller)` drives the controller against
+  the core to produce a serializable **`Replay`** (frames + result + cost).
+  Pure and synchronous; runs in the Worker, in Node tests, or headless.
 - **`mouseApi.ts`** — builds the `Mouse` object handed to controllers. Pure: it
-  reads a state snapshot and computes sensor values; it has no browser
-  dependency.
-- **`simulator.ts`** — owns mutable run state (pose, tick, status, score), the
-  action lifecycle, crash/goal detection, and the Worker + animation glue.
+  reads a state snapshot and computes sensor values; no browser dependency.
+- **`timing.ts`** — `actionDurationSeconds`, a presentation-only helper shared
+  by playback and the renderer so their interpolation stays in lockstep.
+- **`simulator.ts`** — the **playback engine**. It asks the Worker to compute a
+  `Replay`, then animates it at the chosen speed. Speed affects playback only,
+  never the result. Preserves the `SimSnapshot` shape the UI/renderer expect.
 
 ### `ui/` — presentation
 
@@ -61,40 +72,44 @@ participant's controller (sandboxed in a Web Worker).
 
 ### `worker/` — the sandbox
 
-`controllerWorker.ts` runs `controller.step(mouse)` in a Web Worker. The UI
-thread sends `{ maze, pose }` snapshots and awaits an action. Benefits:
+On a **run** request the Worker simulates the *entire* run with `simulate()`
+and posts back a complete `Replay`. Benefits:
 
-- A participant's infinite loop or heavy computation cannot freeze the UI.
-- The simulator enforces a per-step timeout (a stuck step is skipped).
+- A participant's heavy computation cannot freeze the UI — it runs off-thread.
+- If a controller hangs inside a single `step()`, the playback engine's
+  run-timeout terminates and recreates the Worker.
+- The Worker is effectively a headless engine already, which is the shape Phase
+  2 needs (see [ROADMAP.md](./ROADMAP.md)).
 
 ## The pure-core seam (important for the roadmap)
 
 The simulation logic is split into two layers:
 
-- **Pure layer** — `gridMaze.ts`, `mouseApi.ts`, and the movement/crash/goal
-  functions. No `window`, `Worker`, `requestAnimationFrame`, or DOM. Given a
-  maze, a pose, and an action, it deterministically produces the next state.
-- **Glue layer** — the Worker plumbing and the animation/timing in
-  `simulator.ts` (`requestAnimationFrame`, action durations).
+- **Pure layer** — `core.ts`, `replay.ts`, `gridMaze.ts`, `mouseApi.ts`. No
+  `window`, `Worker`, `requestAnimationFrame`, or DOM. Given a maze + a
+  controller it deterministically produces a `Replay`.
+- **Glue layer** — the Worker plumbing and the animation/playback in
+  `simulator.ts` (`requestAnimationFrame`) plus `timing.ts`.
 
-Keeping this seam clean is a deliberate constraint: it means the same
-simulation core can later run **headless** (e.g. in a Node process speaking a
-stdin/stdout protocol) to power a hosted, multi-language competition platform —
-without rewriting the simulator. See [ROADMAP.md](./ROADMAP.md).
+Keeping this seam clean is a deliberate constraint: the pure layer already runs
+**headless** (it runs unchanged in the Worker and in Node tests), so it can
+later power a hosted, multi-language competition platform — e.g. a Node process
+speaking a stdin/stdout protocol — without rewriting the simulator. See
+[ROADMAP.md](./ROADMAP.md).
 
 **Guideline:** never import browser globals into the pure layer, and keep
 `Mouse` (in `gridTypes.ts`) as a stable, versioned contract.
 
 ## Determinism
 
-A run is intended to be a pure function of `(maze, controller)`. Two known
-caveats to be aware of when extending the code:
+A run is a pure function of `(maze, controller)`: `simulate()` produces an
+identical `Replay` for the same inputs on any machine (there is a test for
+this). Two rules keep it that way:
 
-- Animation timing uses wall-clock `dt`; it must affect only *visuals*, never
-  the simulated outcome.
-- Scoring should be derived from steps/actions, not elapsed real time, so that
-  results are comparable across machines and frame rates. (Tracked in
-  [ROADMAP.md](./ROADMAP.md).)
+- Animation timing (`timing.ts`, wall-clock `dt` in `simulator.ts`) affects only
+  *visuals* — never the simulated outcome.
+- Scoring is derived from actions, not elapsed time: `actionCost` in `core.ts`
+  (1 per half-step moved, 1 per turn). See [SIMULATION_MODEL.md](./SIMULATION_MODEL.md).
 
 ## Build & tooling
 

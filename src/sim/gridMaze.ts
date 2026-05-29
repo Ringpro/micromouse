@@ -91,7 +91,7 @@ function parseMazefilesFormat(lines: string[]): {
   height: number;
   walls: EdgeWalls[][];
   start: { r: number; c: number };
-  goal: { r: number; c: number };
+  goals: { r: number; c: number }[];
   warnings: string[];
 } {
   const src = lines.filter((l) => l.trimEnd().length > 0);
@@ -118,9 +118,10 @@ function parseMazefilesFormat(lines: string[]): {
     return row[c]!;
   };
 
-  // Find S and G by scanning the cell interiors.
+  // Find S and all G cells by scanning the cell interiors. Competition mazes
+  // mark the centre 2×2 with four G's, which yields a 4-cell goal region.
   let start: { r: number; c: number } | null = null;
-  let goal: { r: number; c: number } | null = null;
+  const goals: { r: number; c: number }[] = [];
   const warnings: string[] = [];
 
   for (let y = 0; y < height; y++) {
@@ -130,7 +131,7 @@ function parseMazefilesFormat(lines: string[]): {
       // Center of cell is at (cellRow, x*4 + 2).
       const ch = get(cellRow, x * 4 + 2);
       if (ch === 'S') start = { r: y, c: x };
-      if (ch === 'G') goal = { r: y, c: x };
+      if (ch === 'G') goals.push({ r: y, c: x });
     }
   }
 
@@ -139,10 +140,11 @@ function parseMazefilesFormat(lines: string[]): {
     start = { r: height - 1, c: 0 };
     warnings.push(`mazefiles: missing S; defaulting start to (${start.r},${start.c})`);
   }
-  if (!goal) {
+  if (goals.length === 0) {
     // Default to center-ish cell.
-    goal = { r: Math.floor(height / 2), c: Math.floor(width / 2) };
-    warnings.push(`mazefiles: missing G; defaulting goal to (${goal.r},${goal.c})`);
+    const g = { r: Math.floor(height / 2), c: Math.floor(width / 2) };
+    goals.push(g);
+    warnings.push(`mazefiles: missing G; defaulting goal to (${g.r},${g.c})`);
   }
 
   // Parse walls.
@@ -168,7 +170,7 @@ function parseMazefilesFormat(lines: string[]): {
   setOuterBorderWalls(walls);
   normalizeEdgeConsistency(walls);
 
-  return { width, height, walls, start, goal, warnings };
+  return { width, height, walls, start, goals, warnings };
 }
 
 /**
@@ -199,7 +201,8 @@ export function parseGridMaze(def: MazeDef): GridMaze {
       width: parsed.width,
       height: parsed.height,
       start: parsed.start,
-      goal: parsed.goal,
+      goal: parsed.goals[0]!,
+      goals: parsed.goals,
       walls: parsed.walls,
     };
   }
@@ -213,6 +216,7 @@ export function parseGridMaze(def: MazeDef): GridMaze {
       height: parsed.height,
       start: { ...def.start },
       goal: { ...def.goal },
+      goals: [{ ...def.goal }],
       walls: parsed.walls,
     };
   }
@@ -238,6 +242,7 @@ export function parseGridMaze(def: MazeDef): GridMaze {
       height,
       start: { ...def.start },
       goal: { ...def.goal },
+      goals: [{ ...def.goal }],
       walls,
     };
   }
@@ -259,6 +264,7 @@ export function parseGridMaze(def: MazeDef): GridMaze {
       height,
       start: { ...def.start },
       goal: { ...def.goal },
+      goals: [{ ...def.goal }],
       walls: def.walls,
     };
   }
@@ -274,19 +280,19 @@ export function parseGridMaze(def: MazeDef): GridMaze {
   }
 
   let start: { r: number; c: number } | null = null;
-  let goal: { r: number; c: number } | null = null;
+  const goals: { r: number; c: number }[] = [];
 
   const open: boolean[][] = def.grid.map((row, r) =>
     [...row].map((ch, c) => {
       if (ch === '#') return false;
       if (ch === 'S') start = { r, c };
-      if (ch === 'G') goal = { r, c };
+      if (ch === 'G') goals.push({ r, c });
       return true;
     })
   );
 
   if (!start) throw new Error(`Maze ${def.id} missing 'S'`);
-  if (!goal) throw new Error(`Maze ${def.id} missing 'G'`);
+  if (goals.length === 0) throw new Error(`Maze ${def.id} missing 'G'`);
 
   const walls: EdgeWalls[][] = [];
   for (let r = 0; r < height; r++) {
@@ -323,7 +329,8 @@ export function parseGridMaze(def: MazeDef): GridMaze {
     width,
     height,
     start,
-    goal,
+    goal: goals[0]!,
+    goals,
     walls,
   };
 }

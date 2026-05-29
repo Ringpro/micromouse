@@ -80,7 +80,8 @@ Rules (from that repo):
 - Posts are `o`.
 - Horizontal walls are `---` between posts.
 - Vertical walls are `|` between posts.
-- Start/goal are `S` / `G` in the center of a cell.
+- Start/goal are `S` / `G` in the center of a cell. Every `G` is collected into
+  the goal region — competition mazes mark the centre 2×2 with four `G`s.
 
 See `tiny-mazefiles`.
 
@@ -92,7 +93,7 @@ walls at load time.
 - `#` = blocked
 - `.` = open
 - `S` = start
-- `G` = goal
+- `G` = goal (place several `G`s to define a multi-cell goal region)
 
 ## Bundling a folder of `.txt` mazes
 

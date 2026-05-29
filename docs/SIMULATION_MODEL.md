@@ -11,7 +11,9 @@ physics; it models grid cells, edge walls, and stepwise motion. Implementation:
 - **Walls are edges**, not blocked cells — the true Micromouse representation.
   Each cell tracks `{ N, E, S, W }` wall booleans (`EdgeWalls` in
   [`gridTypes.ts`](../src/sim/gridTypes.ts)).
-- A `start` cell and a `goal` cell.
+- A `start` cell and a **goal region** of one or more cells (`maze.goals`).
+  Real Micromouse uses the centre 2×2, so competition mazes have four goal
+  cells; `maze.goal` is a representative cell (`goals[0]`).
 
 ## Pose: the "Option B" center/edge model
 
@@ -67,8 +69,8 @@ Crashes are first-class and intentional — the event log explains *why*.
 
 ## Finishing
 
-A run is `finished` when the mouse is centered (`halfOffset = 0`) on the goal
-cell.
+A run is `finished` when the mouse is centered (`halfOffset = 0`) on **any** cell
+of the goal region.
 
 ## Run lifecycle
 
@@ -87,7 +89,8 @@ ends as:
 - `stalled` — the controller returned no action too many times in a row.
 
 For playback, `simulator.ts` maps `max-steps`/`stalled` onto the UI's `stopped`
-status. `reset()` returns to `idle` with the mouse at `start` facing east.
+status. `reset()` returns to `idle` with the mouse at `start` facing **North**
+(`START_HEADING` in `core.ts`) — the classic Micromouse convention.
 
 ## Scoring
 

@@ -16,7 +16,17 @@ export type GridMaze = {
   width: number;
   height: number;
   start: Cell;
+  /**
+   * Representative goal cell (== `goals[0]`). Kept for convenience/display.
+   * Use `goals` for the full goal region.
+   */
   goal: Cell;
+  /**
+   * The goal region: one or more cells. Real Micromouse uses the centre 2×2,
+   * so competition mazes typically have four goal cells. Reaching any of them
+   * (centred) completes the run.
+   */
+  goals: Cell[];
   /** walls per cell */
   walls: EdgeWalls[][]; // [r][c]
 };

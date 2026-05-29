@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseGridMaze } from '../src/sim/gridMaze';
 import { MAZES } from '../src/mazes/catalog';
 import { getControllerById } from '../src/participant/catalog';
-import { actionCost, initialState, step } from '../src/sim/core';
+import { actionCost, initialState, isAtGoal, step, type SimState } from '../src/sim/core';
+import type { Heading } from '../src/sim/gridTypes';
 import { simulate } from '../src/sim/replay';
 
 const tiny = () => parseGridMaze(MAZES.find((m) => m.id === 'tiny')!);
@@ -11,32 +12,48 @@ const tiny = () => parseGridMaze(MAZES.find((m) => m.id === 'tiny')!);
 const small = () =>
   parseGridMaze({ id: 's2', name: 's2', format: 'grid', grid: ['S.', 'G.'] });
 
+// Explicit state with a chosen heading, so these tests don't depend on the
+// start-heading convention.
+function at(cell: { r: number; c: number }, heading: Heading, halfOffset: 0 | 1 = 0): SimState {
+  return { pose: { cell, heading, halfOffset }, status: 'running', steps: 0, cost: 0 };
+}
+
 describe('core.step', () => {
-  it('moves forward one full cell from the start (2 half-steps)', () => {
-    const maze = tiny();
-    const s0 = initialState(maze);
-    // start heading is East; assume the tiny maze start cell is open to the east.
-    const { state } = step(maze, s0, { type: 'moveForward', n: 1 });
-    if (state.status === 'crashed') {
-      // If the tiny maze happens to wall the east edge, at least assert it crashed cleanly.
-      expect(state.status).toBe('crashed');
-    } else {
-      expect(state.pose.halfOffset).toBe(0);
-      expect(state.steps).toBe(1);
-      expect(state.cost).toBe(2);
-    }
+  it('starts facing North (Micromouse convention)', () => {
+    expect(initialState(small()).pose.heading).toBe('N');
+  });
+
+  it('moves forward one full cell on a cardinal heading (2 half-steps)', () => {
+    const maze = small();
+    const { state } = step(maze, at({ r: 0, c: 0 }, 'E'), { type: 'moveForward', n: 1 });
+    expect(state.status).toBe('running');
+    expect(state.pose).toMatchObject({ cell: { r: 0, c: 1 }, halfOffset: 0 });
+    expect(state.steps).toBe(1);
+    expect(state.cost).toBe(2);
   });
 
   it('crashes when turning 90° on a half-step boundary', () => {
-    const maze = tiny();
-    const s0 = initialState(maze);
-    const edge = step(maze, s0, { type: 'moveForwardHalf', n: 1 });
-    // Only meaningful if the half-step succeeded.
-    if (edge.state.status === 'running') {
-      const turned = step(maze, edge.state, { type: 'turnLeft90' });
-      expect(turned.state.status).toBe('crashed');
-      expect(turned.events[0]).toMatchObject({ type: 'crash' });
-    }
+    const maze = small();
+    const edge = step(maze, at({ r: 0, c: 0 }, 'E'), { type: 'moveForwardHalf', n: 1 });
+    expect(edge.state.pose.halfOffset).toBe(1);
+    const turned = step(maze, edge.state, { type: 'turnLeft90' });
+    expect(turned.state.status).toBe('crashed');
+    expect(turned.events[0]).toMatchObject({ type: 'crash' });
+  });
+
+  it('crashes when moving into the outer border', () => {
+    const maze = small();
+    const moved = step(maze, at({ r: 0, c: 0 }, 'N'), { type: 'moveForwardHalf', n: 1 });
+    expect(moved.state.status).toBe('crashed');
+    expect(moved.events).toContainEqual({ type: 'crash', reason: expect.any(String) });
+  });
+
+  it('finishes when arriving centered on the goal', () => {
+    const maze = small(); // goal at (1,0)
+    const moved = step(maze, at({ r: 0, c: 0 }, 'S'), { type: 'moveForward', n: 1 }); // (0,0)->(1,0)
+    expect(moved.state.status).toBe('finished');
+    expect(moved.events).toContainEqual({ type: 'finished' });
+    expect(moved.state.pose.cell).toEqual(maze.goal);
   });
 
   it('is a no-op once the run has ended', () => {
@@ -53,24 +70,22 @@ describe('core.step', () => {
     expect(actionCost({ type: 'turnLeft90' })).toBe(1);
     expect(actionCost({ type: 'turnRight45' })).toBe(1);
   });
+});
 
-  it('crashes when moving into the outer border', () => {
-    const maze = small();
-    // Face north from (0,0); the north edge is the outer border.
-    const turned = step(maze, initialState(maze), { type: 'turnLeft90' }); // E -> N
-    expect(turned.state.pose.heading).toBe('N');
-    const moved = step(maze, turned.state, { type: 'moveForwardHalf', n: 1 });
-    expect(moved.state.status).toBe('crashed');
-    expect(moved.events).toContainEqual({ type: 'crash', reason: expect.any(String) });
+describe('goal region', () => {
+  // A maze whose bottom row is a 2-cell goal region.
+  const maze = parseGridMaze({ id: 'gr', name: 'gr', format: 'grid', grid: ['S.', 'GG'] });
+
+  it('parses every G into the goal region', () => {
+    expect(maze.goals).toHaveLength(2);
   });
 
-  it('finishes when arriving centered on the goal', () => {
-    const maze = small(); // goal at (1,0)
-    const facingSouth = step(maze, initialState(maze), { type: 'turnRight90' }); // E -> S
-    const moved = step(maze, facingSouth.state, { type: 'moveForward', n: 1 }); // (0,0) -> (1,0)
-    expect(moved.state.status).toBe('finished');
-    expect(moved.events).toContainEqual({ type: 'finished' });
-    expect(moved.state.pose.cell).toEqual(maze.goal);
+  it('treats any centred goal cell as the goal', () => {
+    expect(isAtGoal(maze, { cell: { r: 1, c: 0 }, heading: 'N', halfOffset: 0 })).toBe(true);
+    expect(isAtGoal(maze, { cell: { r: 1, c: 1 }, heading: 'N', halfOffset: 0 })).toBe(true);
+    expect(isAtGoal(maze, { cell: { r: 0, c: 0 }, heading: 'N', halfOffset: 0 })).toBe(false);
+    // Not "at goal" while on a half-step boundary.
+    expect(isAtGoal(maze, { cell: { r: 1, c: 0 }, heading: 'N', halfOffset: 1 })).toBe(false);
   });
 });
 

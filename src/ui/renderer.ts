@@ -115,9 +115,11 @@ export function renderScene(
 
   ctx.restore();
 
-  // Start/goal
+  // Start + goal region
   drawCellOutline(ctx, snap.maze.start, { ox, oy, cell }, 'rgba(103, 232, 249, 0.75)');
-  drawCellOutline(ctx, snap.maze.goal, { ox, oy, cell }, 'rgba(34, 197, 94, 0.75)');
+  for (const g of snap.maze.goals) {
+    drawCellOutline(ctx, g, { ox, oy, cell }, 'rgba(34, 197, 94, 0.75)');
+  }
 
   // Mouse (render-time interpolation)
   const rr = 0.28 * cell;

@@ -1,6 +1,7 @@
 import type { MazeDef, SimSnapshot, SimStatus } from './types';
 import type { GridMaze, MousePose } from './gridTypes';
 import type { Replay } from './replay';
+import { START_HEADING } from './core';
 import { MAZES, MAZE_CATALOG, DEFAULT_MAZE_ID, getInlineMaze, loadMazeDef } from '../mazes/catalog';
 import { parseGridMaze } from './gridMaze';
 import { CONTROLLERS } from '../participant/catalog';
@@ -215,7 +216,7 @@ export function createSimulator(opts: { mazeId: string; onEvent: (e: string) => 
   // --- Snapshot ------------------------------------------------------------
 
   function startPose(): MousePose {
-    return { cell: { ...grid.start }, heading: 'E', halfOffset: 0 };
+    return { cell: { ...grid.start }, heading: START_HEADING, halfOffset: 0 };
   }
 
   function getSnapshot(): SimSnapshot {

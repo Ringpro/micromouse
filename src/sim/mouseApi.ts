@@ -1,5 +1,6 @@
 import type { GridMaze, Heading, Mouse, MouseAction, MousePose } from './gridTypes';
 import { headingBack, headingLeft, headingRight, headingToDelta, wallAt } from './gridMaze';
+import { isAtGoal } from './core';
 
 export function createMouseApi(getState: () => { maze: GridMaze; pose: MousePose }): Mouse {
   function mazeWidth() {
@@ -12,8 +13,7 @@ export function createMouseApi(getState: () => { maze: GridMaze; pose: MousePose
 
   function goalState(): 'here' | 'not-here' {
     const { maze, pose } = getState();
-    const isHere = pose.halfOffset === 0 && pose.cell.r === maze.goal.r && pose.cell.c === maze.goal.c;
-    return isHere ? 'here' : 'not-here';
+    return isAtGoal(maze, pose) ? 'here' : 'not-here';
   }
 
   function headingForRelative(pose: MousePose, rel: 'front' | 'left' | 'right' | 'back'): Heading {

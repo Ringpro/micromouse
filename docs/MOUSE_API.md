@@ -38,8 +38,9 @@ with a per-step timeout, so no long/infinite loops.
 mouse.goalState(): 'here' | 'not-here'
 ```
 
-Returns `'here'` only when the mouse is centered on the goal cell. Goal
-coordinates are intentionally **not** exposed.
+Returns `'here'` only when the mouse is centered on **any** cell of the goal
+region (real Micromouse uses the centre 2×2). Goal coordinates are intentionally
+**not** exposed.
 
 ### Distance sensors (preferred)
 

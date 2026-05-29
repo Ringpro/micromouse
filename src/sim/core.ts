@@ -35,17 +35,22 @@ export type SimEvent = { type: 'crash'; reason: string } | { type: 'finished' };
 
 export type StepResult = { state: SimState; events: SimEvent[] };
 
+/** The mouse starts facing North (classic Micromouse convention). */
+export const START_HEADING: Heading = 'N';
+
 export function initialState(maze: GridMaze): SimState {
   return {
-    pose: { cell: { ...maze.start }, heading: 'E', halfOffset: 0 },
+    pose: { cell: { ...maze.start }, heading: START_HEADING, halfOffset: 0 },
     status: 'running',
     steps: 0,
     cost: 0,
   };
 }
 
+/** True when the mouse is centred on any cell of the goal region. */
 export function isAtGoal(maze: GridMaze, pose: MousePose): boolean {
-  return pose.cell.r === maze.goal.r && pose.cell.c === maze.goal.c && pose.halfOffset === 0;
+  if (pose.halfOffset !== 0) return false;
+  return maze.goals.some((g) => g.r === pose.cell.r && g.c === pose.cell.c);
 }
 
 function isDiagonal(h: Heading): boolean {

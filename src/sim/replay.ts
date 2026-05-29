@@ -42,6 +42,7 @@ export type ReplayMazeMeta = {
   height: number;
   start: Cell;
   goal: Cell;
+  goals: Cell[];
 };
 
 export type Replay = {
@@ -82,6 +83,7 @@ export function simulate(
     height: maze.height,
     start: { ...maze.start },
     goal: { ...maze.goal },
+    goals: maze.goals.map((g) => ({ ...g })),
   };
 
   try {

@@ -81,6 +81,28 @@ and posts back a complete `Replay`. Benefits:
 - The Worker is effectively a headless engine already, which is the shape Phase
   2 needs (see [ROADMAP.md](./ROADMAP.md)).
 
+## Sandbox & fairness
+
+A controller only ever receives the `Mouse` API (sensors + actions). It cannot
+read ground truth — the wall map or the goal coordinates — through it:
+
+- The maze is a private local inside `simulate()`; it is captured in the
+  `Mouse` closure as behavior, never exposed as data. `goalState()` returns only
+  `here` / `not-here`, never coordinates.
+- This boundary is locked by a regression test (`tests/sandbox.test.ts`).
+
+Scope of the guarantee (Phase 1): the controller is bundled client-side, so a
+participant *could* import other modules (e.g. the maze catalog) in their own
+code. True isolation of untrusted submissions is a Phase 2 concern (server-side
+execution). Within the intended "edit `MyController.ts`" workflow, the sensor
+boundary holds.
+
+> Note: an earlier design `postMessage`'d the full maze (walls + goal) into the
+> Worker on *every step*, where controller code could read it. The pure-core
+> refactor removed that: the controller now runs *inside* the Worker against the
+> `Mouse` API, and the maze crosses the boundary once per run as data the
+> controller cannot reach.
+
 ## The pure-core seam (important for the roadmap)
 
 The simulation logic is split into two layers:

@@ -7,6 +7,10 @@ import { simulate } from '../src/sim/replay';
 
 const tiny = () => parseGridMaze(MAZES.find((m) => m.id === 'tiny')!);
 
+// A 2x2 fully-open maze: start (0,0), goal (1,0).
+const small = () =>
+  parseGridMaze({ id: 's2', name: 's2', format: 'grid', grid: ['S.', 'G.'] });
+
 describe('core.step', () => {
   it('moves forward one full cell from the start (2 half-steps)', () => {
     const maze = tiny();
@@ -49,6 +53,25 @@ describe('core.step', () => {
     expect(actionCost({ type: 'turnLeft90' })).toBe(1);
     expect(actionCost({ type: 'turnRight45' })).toBe(1);
   });
+
+  it('crashes when moving into the outer border', () => {
+    const maze = small();
+    // Face north from (0,0); the north edge is the outer border.
+    const turned = step(maze, initialState(maze), { type: 'turnLeft90' }); // E -> N
+    expect(turned.state.pose.heading).toBe('N');
+    const moved = step(maze, turned.state, { type: 'moveForwardHalf', n: 1 });
+    expect(moved.state.status).toBe('crashed');
+    expect(moved.events).toContainEqual({ type: 'crash', reason: expect.any(String) });
+  });
+
+  it('finishes when arriving centered on the goal', () => {
+    const maze = small(); // goal at (1,0)
+    const facingSouth = step(maze, initialState(maze), { type: 'turnRight90' }); // E -> S
+    const moved = step(maze, facingSouth.state, { type: 'moveForward', n: 1 }); // (0,0) -> (1,0)
+    expect(moved.state.status).toBe('finished');
+    expect(moved.events).toContainEqual({ type: 'finished' });
+    expect(moved.state.pose.cell).toEqual(maze.goal);
+  });
 });
 
 describe('determinism', () => {
@@ -82,5 +105,13 @@ describe('simulate runner guards', () => {
     const replay = simulate(tiny(), thrower);
     expect(replay.result).toBe('crashed');
     expect(replay.error).toContain('boom');
+  });
+
+  it('cuts a non-terminating controller off at maxSteps', () => {
+    const spinner = { step: (m: { turnLeft: () => unknown }) => m.turnLeft() };
+    const replay = simulate(tiny(), spinner, { maxSteps: 10 });
+    expect(replay.result).toBe('max-steps');
+    expect(replay.frames).toHaveLength(10);
+    expect(replay.steps).toBe(10);
   });
 });

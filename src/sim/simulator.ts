@@ -1,7 +1,7 @@
 import type { MazeDef, SimSnapshot, SimStatus } from './types';
 import type { GridMaze, MousePose } from './gridTypes';
 import type { Replay } from './replay';
-import { MAZES } from '../mazes/catalog';
+import { MAZES, MAZE_CATALOG, DEFAULT_MAZE_ID, getInlineMaze, loadMazeDef } from '../mazes/catalog';
 import { parseGridMaze } from './gridMaze';
 import { CONTROLLERS } from '../participant/catalog';
 import { actionDurationSeconds } from './timing';
@@ -31,9 +31,9 @@ export type SimulatorPublicApi = {
  */
 export function createSimulator(opts: { mazeId: string; onEvent: (e: string) => void }): SimulatorPublicApi {
   const RUN_TIMEOUT_MS = 5000;
-  const defsById = new Map<string, MazeDef>(MAZES.map((m) => [m.id, m]));
 
-  let grid: GridMaze = parseGridMaze(defsById.get(opts.mazeId) ?? MAZES[0]!);
+  let mazeLoadSeq = 0;
+  let grid: GridMaze = parseInitialMaze(opts.mazeId);
   let controllerId = 'my';
   let speed = 1;
 
@@ -314,11 +314,55 @@ export function createSimulator(opts: { mazeId: string; onEvent: (e: string) => 
     displayStatus = 'idle';
   }
 
+  function safeParse(def: MazeDef): GridMaze | null {
+    try {
+      return parseGridMaze(def);
+    } catch (e) {
+      opts.onEvent(`[maze] failed to parse ${def.id}: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    }
+  }
+
+  function parseInitialMaze(id: string): GridMaze {
+    const inline = getInlineMaze(id) ?? getInlineMaze(DEFAULT_MAZE_ID) ?? MAZES[0]!;
+    return safeParse(inline) ?? parseGridMaze(MAZES[0]!);
+  }
+
   function setMaze(mazeId: string) {
-    const def = defsById.get(mazeId);
-    if (!def) return;
-    grid = parseGridMaze(def);
-    invalidateRun();
+    // Bump the load token so any in-flight bundled load is ignored.
+    const seq = ++mazeLoadSeq;
+
+    // Inline mazes are available synchronously.
+    const inline = getInlineMaze(mazeId);
+    if (inline) {
+      const parsed = safeParse(inline);
+      if (parsed) {
+        grid = parsed;
+        invalidateRun();
+      }
+      return;
+    }
+
+    // Bundled mazes load lazily (separate chunk). Guarded, and stale loads are
+    // discarded if the user changes selection again before this resolves.
+    opts.onEvent(`[maze] loading ${mazeId}…`);
+    loadMazeDef(mazeId)
+      .then((def) => {
+        if (seq !== mazeLoadSeq) return;
+        if (!def) {
+          opts.onEvent(`[maze] not found: ${mazeId}`);
+          return;
+        }
+        const parsed = safeParse(def);
+        if (parsed) {
+          grid = parsed;
+          invalidateRun();
+        }
+      })
+      .catch((e) => {
+        if (seq !== mazeLoadSeq) return;
+        opts.onEvent(`[maze] failed to load ${mazeId}: ${e instanceof Error ? e.message : String(e)}`);
+      });
   }
 
   function setController(id: string) {
@@ -328,12 +372,16 @@ export function createSimulator(opts: { mazeId: string; onEvent: (e: string) => 
   }
 
   function getMazeCatalog() {
-    return MAZES.map((m) => ({ id: m.id, name: m.name }));
+    return MAZE_CATALOG;
   }
 
   function getControllerCatalog() {
     return CONTROLLERS.map((c) => ({ id: c.id, name: c.name }));
   }
+
+  // If constructed with a bundled maze id, load it asynchronously. The initial
+  // `grid` above is a synchronous inline placeholder until it resolves.
+  if (!getInlineMaze(opts.mazeId)) setMaze(opts.mazeId);
 
   return {
     start,

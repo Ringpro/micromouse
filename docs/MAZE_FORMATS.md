@@ -106,5 +106,12 @@ They are globbed at build time and appear in the maze dropdown as
 `Bundled: <folder / filename>`. A large library of real competition mazes ships
 under `src/mazes/bundled/classic/`.
 
+**Loading is lazy.** Only each bundled maze's id/name is known up front; its text
+is fetched as a separate small chunk the first time it is selected, so the
+hundreds of bundled mazes do not bloat the initial bundle. Hand-authored mazes
+in [`catalog.ts`](../src/mazes/catalog.ts) (the `MAZES` array) stay inline and
+load synchronously. A maze that fails to parse is reported in the event log and
+skipped — it never crashes the app.
+
 > Some training mazes omit `S`/`G`. The parser applies defaults and emits a
 > warning rather than failing.
